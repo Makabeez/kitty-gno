@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kitty on Onyx: test, deploy, and drive the demo from the command line.
+# Kitty on Gno.land: test, deploy, and drive the demo from the command line.
 #
 #   ./scripts/kitty.sh test                          offline tests + lint
 #   ./scripts/kitty.sh deploy [KEY]                  test, then addpkg kittypolicy + kitty
@@ -15,20 +15,23 @@
 #   ./scripts/kitty.sh page    ID                              print the kitty page
 #
 # KEY defaults to mandate-owner. gnokey asks for that key's password itself.
+# Network defaults to Onyx; prefix any command with NET=mainnet for gnoland-1.
 # Amounts are in GNOT (decimals allowed, e.g. 0.5). ALLOWLIST is comma-separated.
 set -euo pipefail
 
 CMD="${1:-}"
-REMOTE="https://rpc.onyx.testnets.gno.land:443"
-CHAIN="onyx-1"
-WEB="https://onyx.testnets.gno.land"
+case "${NET:-onyx}" in   # NET=mainnet ./scripts/kitty.sh ... for gnoland-1
+  onyx)    REMOTE="https://rpc.onyx.testnets.gno.land:443"; CHAIN="onyx-1";    WEB="https://onyx.testnets.gno.land" ;;
+  mainnet) REMOTE="https://rpc.gno.land:443";               CHAIN="gnoland-1"; WEB="https://gno.land" ;;
+  *) echo "NET must be onyx or mainnet" >&2; exit 1 ;;
+esac
 SRC_ADDR="g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7"     # deployer address written in the sources
 OWNER_ADDR="${KITTY_ADDR:-$SRC_ADDR}"                   # namespace the live realm sits under
 RPATH="gno.land/r/$OWNER_ADDR/kitty/v0"
-DEPLOY_GAS=(-gas-fee 100000ugnot -gas-wanted 30000000)  # ~0.1 GNOT max per addpkg
+DEPLOY_GAS=(-gas-fee 100000ugnot -gas-wanted 50000000)  # realm needs ~32M; fee floor 0.001 ugnot/gas
 CALL_GAS=(-gas-fee 15000ugnot -gas-wanted 15000000)     # fee floor is 0.001 ugnot per gas wanted
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-LOG="$HERE/kitty-log.txt"
+LOG="$HERE/kitty-log-${NET:-onyx}.txt"
 
 need() { command -v "$1" >/dev/null || { echo "missing '$1' (see README)"; exit 1; }; }
 stamp() { echo "$(date -u +%FT%TZ) $*" | tee -a "$LOG"; }
@@ -104,14 +107,15 @@ case "$CMD" in
       exit 1; }
     [ "$ADDR" = "$SRC_ADDR" ] || echo "Note: deployed under $ADDR; export KITTY_ADDR=$ADDR for the other commands."
     echo
-    echo "Submitted. Track approval:"
-    echo "  GPAS:   https://gpas.onyx.testnets.gno.land/?path=gno.land/r/$ADDR/kitty/v0"
-    echo "  gnoweb: $WEB/r/$ADDR/kitty/v0 (works once enabled)"
+    echo "Submitted on $CHAIN. Check it with: NET=${NET:-onyx} ./scripts/kitty.sh status $KEY"
+    [ "$CHAIN" = onyx-1 ] && echo "  GPAS:   https://gpas.onyx.testnets.gno.land/?path=gno.land/r/$ADDR/kitty/v0"
+    echo "  gnoweb: $WEB/r/$ADDR/kitty/v0"
     ;;
   status)
     need gnokey
     KEY="${2:-mandate-owner}"
     ADDR="$(addr_of "$KEY")"
+    echo "Network: $CHAIN"
     echo "Balance of $KEY ($ADDR):"
     gnokey query "bank/balances/$ADDR" -remote "$REMOTE" 2>&1 | sed -n 's/^data: /  /p'
     echo "Approval status:"
@@ -119,20 +123,20 @@ case "$CMD" in
     meta "$RPATH"
     ;;
   create)
-    [ $# -eq 7 ] || { sed -n '8p' "$0"; exit 1; }
+    [ $# -eq 7 ] || { sed -n '9p' "$0"; exit 1; }
     need gnokey; KEY="$2"
     PER="$(ugnot "$4")"; CAP="$(ugnot "$5")"
     call Create "" -- "$3" "$PER" "$CAP" "$6" 0 "$7"
     echo "The new id is the last number in the output above. Page: $WEB/r/$OWNER_ADDR/kitty/v0:k/<id>"
     ;;
   fund)
-    [ $# -eq 4 ] || { sed -n '9p' "$0"; exit 1; }
+    [ $# -eq 4 ] || { sed -n '10p' "$0"; exit 1; }
     need gnokey; KEY="$2"
     AMT="$(ugnot "$4")"
     call Deposit "${AMT}ugnot" -- "$3"
     ;;
   spend|request)
-    [ $# -eq 6 ] || { sed -n '10,11p' "$0"; exit 1; }
+    [ $# -eq 6 ] || { sed -n '11,12p' "$0"; exit 1; }
     need gnokey; KEY="$2"
     FN=Spend; [ "$CMD" = request ] && FN=Request
     AMT="$(ugnot "$5")"
@@ -140,23 +144,23 @@ case "$CMD" in
     echo "Empty result (\"\") means it went through; anything else is the refusal reason, now on the ledger."
     ;;
   approve|reject)
-    [ $# -eq 4 ] || { sed -n '12p' "$0"; exit 1; }
+    [ $# -eq 4 ] || { sed -n '13p' "$0"; exit 1; }
     need gnokey; KEY="$2"
     FN=Approve; [ "$CMD" = reject ] && FN=Reject
     call "$FN" "" -- "$3" "$4"
     ;;
   fire)
-    [ $# -eq 3 ] || { sed -n '13p' "$0"; exit 1; }
+    [ $# -eq 3 ] || { sed -n '14p' "$0"; exit 1; }
     need gnokey; KEY="$2"
     call Fire "" -- "$3"
     ;;
   page)
-    [ $# -eq 2 ] || { sed -n '14p' "$0"; exit 1; }
+    [ $# -eq 2 ] || { sed -n '15p' "$0"; exit 1; }
     need gnokey
     gnokey query vm/qrender --data "$RPATH:k/$2" -remote "$REMOTE" 2>&1 | sed 's/^data: //'
     echo; echo "$WEB/r/$OWNER_ADDR/kitty/v0:k/$2"
     ;;
   *)
-    sed -n '2,17p' "$0"; exit 1
+    sed -n '2,19p' "$0"; exit 1
     ;;
 esac

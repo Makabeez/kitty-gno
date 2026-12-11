@@ -20,14 +20,19 @@ const blockMillis = 3531
 //	"k/<id>"         one kitty: rules, window gauge, requests, last ledger rows
 //	"k/<id>/ledger"  the full on-chain ledger (last 100 rows)
 func Render(path string) string {
-	parts := strings.Split(path, "/")
-	switch {
-	case path == "":
+	if path == "" {
 		return renderHome()
-	case len(parts) == 2 && parts[0] == "k":
-		return renderKitty(mustGet(parts[1]), 10)
-	case len(parts) == 3 && parts[0] == "k" && parts[2] == "ledger":
-		return renderLedgerPage(mustGet(parts[1]))
+	}
+	parts := strings.Split(path, "/")
+	if parts[0] == "k" && len(parts) >= 2 {
+		if k, ok := lookup(parts[1]); ok {
+			switch {
+			case len(parts) == 2:
+				return renderKitty(k, 10)
+			case len(parts) == 3 && parts[2] == "ledger":
+				return renderLedgerPage(k)
+			}
+		}
 	}
 	return "# Not found\n\n[Back to Kitty](/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v0)\n"
 }
@@ -38,14 +43,7 @@ func renderHome() string {
 	b.WriteString("**A shared pot an AI agent can spend only by the rules.** ")
 	b.WriteString("Funds sit in this realm. One agent per kitty can pay out, but only to allowlisted addresses and within per-spend and per-window caps. ")
 	b.WriteString("Refused payouts are written to the ledger, not reverted. The owner can pause or fire the agent in one call.\n\n")
-	bal, held := Totals()
-	var paid, denials int64
-	kitties.Iterate("", "", func(_ string, v any) bool {
-		k := v.(*Kitty)
-		paid += k.PaidOut
-		denials += k.Denials
-		return false
-	})
+	bal, held, paid, denials := Totals()
 	b.WriteString("| Kitties | Held in pots | Paid out | Refused payouts |\n| --- | --- | --- | --- |\n")
 	b.WriteString("| " + strconv.Itoa(kitties.Size()) + " | " + gnot(bal+held) + " | " + gnot(paid) + " | " + itoa(denials) + " |\n\n")
 	b.WriteString("[➕ Create a kitty](" + txlink.Call("Create") + ")\n\n")

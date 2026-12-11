@@ -297,6 +297,29 @@ func TestRender_PagesAndEscaping(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(Render("k/"+id+"/ledger"), "ledger"), "ledger page")
 }
 
+// Runs last: the running totals must equal the sum over every kitty created
+// by the tests above.
+func TestZZ_TotalsMatchKitties(t *testing.T) {
+	var b, h, p, d int64
+	kitties.Iterate("", "", func(_ string, v any) bool {
+		k := v.(*Kitty)
+		b, h, p, d = b+k.Balance, h+k.Held, p+k.PaidOut, d+k.Denials
+		return false
+	})
+	tb, th, tp, td := Totals()
+	uassert.Equal(t, b, tb)
+	uassert.Equal(t, h, th)
+	uassert.Equal(t, p, tp)
+	uassert.Equal(t, d, td)
+	uassert.True(t, kitties.Size() > 5, "expected kitties from earlier tests")
+}
+
+func TestRender_UnknownKittyIsNotFound(t *testing.T) {
+	for _, path := range []string{"k/999", "k/abc", "k/0", "k/1/nope", "x"} {
+		uassert.True(t, strings.HasPrefix(Render(path), "# Not found"), path)
+	}
+}
+
 func TestFormatting(t *testing.T) {
 	uassert.Equal(t, "1.50 GNOT", gnot(1_500_000))
 	uassert.Equal(t, "0.05 GNOT", gnot(50_000))

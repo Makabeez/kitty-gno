@@ -76,6 +76,9 @@ type Pending struct {
 var (
 	kitties = avl.NewTree() // padded id -> *Kitty
 	nextID  int64
+	// Running totals over all kitties, kept in step by the helpers at the
+	// bottom of this file so pages never have to loop over every kitty.
+	totalBalance, totalHeld, totalPaid, totalDenials int64
 )
 
 // ---- Owner: create and configure ------------------------------------------
@@ -182,7 +185,7 @@ func Withdraw(cur realm, id string, amount int64) {
 	if amount <= 0 || amount > k.Balance {
 		panic("amount must be between 1 and the available balance")
 	}
-	k.Balance -= amount
+	addBalance(k, -amount)
 	send(cur, k.Owner, amount)
 	record(k, "withdraw", k.Owner, k.Owner, amount, "")
 }
@@ -201,7 +204,7 @@ func Deposit(cur realm, id string) {
 	if amount <= 0 {
 		panic("send ugnot with the call")
 	}
-	k.Balance += amount
+	addBalance(k, amount)
 	record(k, "deposit", prev.Address(), "", amount, "")
 	chain.Emit("KittyDeposit", "id", id, "from", prev.Address().String(), "amount", itoa(amount))
 }
@@ -227,14 +230,14 @@ func Spend(cur realm, id string, to address, amount int64, memo string) string {
 		reason = reasonBalance
 	}
 	if reason != kittypolicy.OK {
-		k.Denials++
+		addDenial(k)
 		record(k, "denied", k.Agent, to, amount, withMemo(reason, memo))
 		chain.Emit("KittyDenied", "id", k.ID, "to", to.String(), "amount", itoa(amount), "reason", reason)
 		return reason
 	}
-	k.Balance -= amount
+	addBalance(k, -amount)
 	k.Window.Spent += amount
-	k.PaidOut += amount
+	addPaid(k, amount)
 	send(cur, to, amount)
 	record(k, "spend", k.Agent, to, amount, clean(memo))
 	chain.Emit("KittySpend", "id", k.ID, "to", to.String(), "amount", itoa(amount))
@@ -264,12 +267,12 @@ func Request(cur realm, id string, to address, amount int64, memo string) string
 		reason = reasonBalance
 	}
 	if reason != kittypolicy.OK {
-		k.Denials++
+		addDenial(k)
 		record(k, "denied", k.Agent, to, amount, withMemo("request: "+reason, memo))
 		return reason
 	}
-	k.Balance -= amount
-	k.Held += amount
+	addBalance(k, -amount)
+	addHeld(k, amount)
 	seq := record(k, "request", k.Agent, to, amount, clean(memo))
 	k.Pending = append(k.Pending, &Pending{
 		Seq: seq, To: to, Amount: amount, Memo: clean(memo), ExpiresAt: h + pendingBlocks,
@@ -287,8 +290,8 @@ func Approve(cur realm, id string, seq int64) {
 	if !kittypolicy.Allowed(k.Policy, r.To.String()) {
 		panic("recipient is no longer allowlisted; reject instead")
 	}
-	k.Held -= r.Amount
-	k.PaidOut += r.Amount
+	addHeld(k, -r.Amount)
+	addPaid(k, r.Amount)
 	send(cur, r.To, r.Amount)
 	record(k, "approved", k.Owner, r.To, r.Amount, "request #"+itoa(r.Seq))
 }
@@ -298,8 +301,8 @@ func Reject(cur realm, id string, seq int64) {
 	k := ownerKitty(cur, id)
 	expireRequests(k, runtime.ChainHeight())
 	r := takeRequest(k, seq)
-	k.Held -= r.Amount
-	k.Balance += r.Amount
+	addHeld(k, -r.Amount)
+	addBalance(k, r.Amount)
 	record(k, "rejected", k.Owner, r.To, r.Amount, "request #"+itoa(r.Seq))
 }
 
@@ -314,16 +317,10 @@ func Remaining(id string) int64 {
 // Available is the kitty's spendable balance (excluding held requests).
 func Available(id string) int64 { return mustGet(id).Balance }
 
-// Totals sums balances and held amounts over all kitties. It must never
-// exceed the realm's own ugnot balance (checked in tests).
-func Totals() (balance, held int64) {
-	kitties.Iterate("", "", func(_ string, v any) bool {
-		k := v.(*Kitty)
-		balance += k.Balance
-		held += k.Held
-		return false
-	})
-	return
+// Totals is what all kitties hold (available, held for requests) and have
+// paid out and refused. Available + held never exceeds the realm's ugnot.
+func Totals() (balance, held, paid, denials int64) {
+	return totalBalance, totalHeld, totalPaid, totalDenials
 }
 
 // ---- internals -------------------------------------------------------------
@@ -399,8 +396,8 @@ func expireRequests(k *Kitty, h int64) {
 	kept := k.Pending[:0]
 	for _, r := range k.Pending {
 		if h >= r.ExpiresAt {
-			k.Held -= r.Amount
-			k.Balance += r.Amount
+			addHeld(k, -r.Amount)
+			addBalance(k, r.Amount)
 			record(k, "expired", "", r.To, r.Amount, "request #"+itoa(r.Seq))
 			continue
 		}
@@ -417,6 +414,24 @@ func takeRequest(k *Kitty, seq int64) *Pending {
 		}
 	}
 	panic("no open request with that number")
+}
+
+func addBalance(k *Kitty, d int64) { k.Balance += d; totalBalance += d }
+func addHeld(k *Kitty, d int64)    { k.Held += d; totalHeld += d }
+func addPaid(k *Kitty, d int64)    { k.PaidOut += d; totalPaid += d }
+func addDenial(k *Kitty)           { k.Denials++; totalDenials++ }
+
+// lookup is mustGet without the panic, for pages.
+func lookup(id string) (*Kitty, bool) {
+	n, err := strconv.ParseInt(id, 10, 64)
+	if err != nil || n <= 0 {
+		return nil, false
+	}
+	v := kitties.Get(key(n))
+	if v == nil {
+		return nil, false
+	}
+	return v.(*Kitty), true
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
