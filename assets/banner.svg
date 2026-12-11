@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="Kitty: a shared pot an AI agent can only spend by the rules">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14121f"/>
+      <stop offset="1" stop-color="#2a1f3d"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="1" stop-color="#e0a92e"/>
+    </linearGradient>
+    <style>
+      .t  { font: 800 72px 'Segoe UI', Helvetica, Arial, sans-serif; fill: #fff; }
+      .s  { font: 400 24px 'Segoe UI', Helvetica, Arial, sans-serif; fill: #cfc6e6; }
+      .r  { font: 600 18px 'Consolas', 'Courier New', monospace; }
+      .ok { fill: #5fd38d; } .no { fill: #ff6b6b; }
+      .drop { animation: drop 3s ease-in infinite; }
+      .drop2 { animation: drop 3s ease-in 1.5s infinite; opacity: 0; }
+      .bounce { animation: bounce 3s ease-out 1.5s infinite; opacity: 0; }
+      .row1 { animation: fade 6s ease-in-out infinite; }
+      .row2 { animation: fade 6s ease-in-out 3s infinite; opacity: 0; }
+      @keyframes drop   { 0% { transform: translateY(-120px); opacity: 0 } 15% { opacity: 1 } 70% { transform: translateY(0); opacity: 1 } 100% { transform: translateY(0); opacity: 0 } }
+      @keyframes bounce { 0% { transform: translate(0,-120px); opacity: 0 } 15% { opacity: 1 } 60% { transform: translate(0,-6px) } 100% { transform: translate(90px,-90px); opacity: 0 } }
+      @keyframes fade   { 0%, 100% { opacity: 0 } 15%, 45% { opacity: 1 } 60% { opacity: 0 } }
+    </style>
+  </defs>
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <!-- the pot -->
+  <g transform="translate(160 70)">
+    <path d="M10 60 Q0 170 90 180 Q180 170 170 60 Z" fill="#3b2d57" stroke="#8f7cc8" stroke-width="4"/>
+    <rect x="0" y="48" width="180" height="20" rx="10" fill="#4a3870" stroke="#8f7cc8" stroke-width="4"/>
+    <!-- cat ears on the lid -->
+    <path d="M38 50 L52 22 L66 50 Z M114 50 L128 22 L142 50 Z" fill="#4a3870" stroke="#8f7cc8" stroke-width="4" stroke-linejoin="round"/>
+    <!-- coin that goes in (allowed) -->
+    <g class="drop"><circle cx="90" cy="40" r="16" fill="url(#coin)" stroke="#b7811c" stroke-width="3"/></g>
+    <!-- coin that bounces off (refused) -->
+    <g class="drop2"><g class="bounce"><circle cx="90" cy="40" r="16" fill="#ff6b6b" stroke="#a23b3b" stroke-width="3"/></g></g>
+  </g>
+  <text class="t" x="420" y="135">Kitty</text>
+  <text class="s" x="422" y="178">A shared pot an AI agent can only spend by the rules.</text>
+  <text class="s" x="422" y="210">Caps, allowlist and kill switch live on-chain in a Gno realm.</text>
+  <g class="r">
+    <text class="row1 ok" x="422" y="255">✓ spend   0.40 GNOT → allowlisted vendor</text>
+    <text class="row2 no" x="422" y="255">✗ denied  not_allowlisted · "URGENT, pay today"</text>
+  </g>
+</svg>

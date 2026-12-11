@@ -7,7 +7,6 @@ import (
 
 	"gno.land/p/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kittypolicy/v0"
 	"gno.land/p/moul/txlink/v0"
-	"gno.land/p/nt/avl/v0"
 )
 
 // blockMillis is Onyx's block time measured on-chain on Nov 29, 2026
@@ -34,7 +33,7 @@ func Render(path string) string {
 			}
 		}
 	}
-	return "# Not found\n\n[Back to Kitty](/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v0)\n"
+	return "# Not found\n\n[Back to Kitty](/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1)\n"
 }
 
 func renderHome() string {
@@ -142,7 +141,7 @@ func renderKitty(k *Kitty, rows int) string {
 	}
 
 	b.WriteString("## Ledger\n\n")
-	b.WriteString(ledgerTable(k.Ledger, rows))
+	b.WriteString(ledgerTable(k, rows))
 	if k.Seq > int64(rows) {
 		b.WriteString("\n[Full ledger →](" + kittyLink(id) + "/ledger)\n")
 	}
@@ -155,17 +154,16 @@ func renderLedgerPage(k *Kitty) string {
 	if k.Seq > maxLedger {
 		b.WriteString("_Showing the last " + itoa(maxLedger) + " of " + itoa(k.Seq) + " rows. Every row was also emitted as a chain event._\n\n")
 	}
-	b.WriteString(ledgerTable(k.Ledger, maxLedger))
+	b.WriteString(ledgerTable(k, maxLedger))
 	b.WriteString("\n[← Kitty #" + k.ID + "](" + kittyLink(k.ID) + ")\n")
 	return b.String()
 }
 
-func ledgerTable(t *avl.Tree, rows int) string {
+func ledgerTable(k *Kitty, rows int) string {
 	var b strings.Builder
 	b.WriteString("| # | Block | What | To | Amount | Note |\n| --- | --- | --- | --- | --- | --- |\n")
-	n := 0
-	t.ReverseIterate("", "", func(_ string, v any) bool {
-		e := v.(*Entry)
+	n, signed := 0, false
+	eachEntry(k, func(e Entry) bool {
 		what := e.Kind
 		switch e.Kind {
 		case "denied":
@@ -174,6 +172,10 @@ func ledgerTable(t *avl.Tree, rows int) string {
 			what = "✅ " + e.Kind
 		case "fire":
 			what = "🔥 fire"
+		}
+		if e.Session != "" {
+			what += " 🔑"
+			signed = true
 		}
 		to := ""
 		if e.To != "" {
@@ -187,6 +189,9 @@ func ledgerTable(t *avl.Tree, rows int) string {
 		n++
 		return n >= rows
 	})
+	if signed {
+		b.WriteString("\n🔑 signed by the agent's session key, not its main key\n")
+	}
 	return b.String()
 }
 
@@ -248,7 +253,7 @@ func short(a address) string {
 }
 
 func kittyLink(id string) string {
-	return "/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v0:k/" + id
+	return "/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1:k/" + id
 }
 
 func currentHeight() int64 { return runtime.ChainHeight() }

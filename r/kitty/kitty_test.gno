@@ -20,7 +20,7 @@ var (
 	vendorB   = address("g1gsta8r60wk8czq99dttykfcl9pencqywe8ckfa")
 	stranger  = testutils.TestAddress("stranger")
 	sessKey   = testutils.TestAddress("sessionkey")
-	realmAddr = chain.PackageAddress("gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v0")
+	realmAddr = chain.PackageAddress("gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1")
 	allow     = vendorA.String() + "," + vendorB.String()
 )
 
@@ -42,9 +42,15 @@ func assertSolvent(t *testing.T, k *Kitty, realmAtStart int64) {
 	uassert.True(t, k.Balance >= 0 && k.Held >= 0, "negative balance")
 }
 
-func lastKind(k *Kitty) string { return k.Ledger.Get(key(k.Seq)).(*Entry).Kind }
+func last(k *Kitty) Entry {
+	var out Entry
+	eachEntry(k, func(e Entry) bool { out = e; return true })
+	return out
+}
 
-func lastNote(k *Kitty) string { return k.Ledger.Get(key(k.Seq)).(*Entry).Note }
+func lastKind(k *Kitty) string { return last(k).Kind }
+
+func lastNote(k *Kitty) string { return last(k).Note }
 
 func TestCreate_ValidatesPolicy(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(owner))
@@ -192,14 +198,18 @@ func TestRequest_ApproveRejectExpire(cur realm, t *testing.T) {
 	// Agent asks for 5 GNOT (over the 2 GNOT cap) three times.
 	testing.SetRealm(testing.NewUserRealm(agent))
 	testing.SetOriginCaller(agent)
-	uassert.Equal(t, "", Request(cross(cur), id, vendorA, 5_000_000, "big invoice"))
-	seqApprove := k.Seq
-	uassert.Equal(t, "", Request(cross(cur), id, vendorB, 5_000_000, "second"))
-	seqReject := k.Seq
-	uassert.Equal(t, "", Request(cross(cur), id, vendorA, 5_000_000, "third"))
+	seqApprove, reason := Request(cross(cur), id, vendorA, 5_000_000, "big invoice")
+	uassert.Equal(t, "", reason)
+	uassert.Equal(t, k.Seq, seqApprove)
+	seqReject, reason := Request(cross(cur), id, vendorB, 5_000_000, "second")
+	uassert.Equal(t, "", reason)
+	_, reason = Request(cross(cur), id, vendorA, 5_000_000, "third")
+	uassert.Equal(t, "", reason)
 	uassert.Equal(t, int64(15_000_000), k.Held)
 	uassert.Equal(t, int64(5_000_000), k.Balance)
-	uassert.Equal(t, "not_allowlisted", Request(cross(cur), id, stranger, 1, ""))
+	seq, reason := Request(cross(cur), id, stranger, 1, "")
+	uassert.Equal(t, int64(0), seq)
+	uassert.Equal(t, "not_allowlisted", reason)
 
 	// Owner approves one, rejects one.
 	testing.SetRealm(testing.NewUserRealm(owner))
@@ -273,7 +283,19 @@ func TestLedger_CappedAt100Rows(cur realm, t *testing.T) {
 	}
 	k := mustGet(id)
 	uassert.Equal(t, int64(121), k.Seq)
-	uassert.Equal(t, maxLedger, k.Ledger.Size())
+	uassert.Equal(t, maxLedger, len(k.Ledger))
+	// Newest first: row 121 on top, row 22 the oldest kept.
+	var seqs []int64
+	eachEntry(k, func(e Entry) bool { seqs = append(seqs, e.Seq); return false })
+	uassert.Equal(t, maxLedger, len(seqs))
+	uassert.Equal(t, int64(121), seqs[0])
+	uassert.Equal(t, int64(22), seqs[maxLedger-1])
+	for i := 1; i < len(seqs); i++ {
+		uassert.Equal(t, seqs[i-1]-1, seqs[i])
+	}
+	// Master-key actions carry no session marker.
+	uassert.Equal(t, address(""), last(k).Session)
+	uassert.False(t, strings.Contains(Render("k/"+id), "🔑"), "no session marker expected")
 	uassert.Equal(t, int64(120), k.Denials)
 }
 
