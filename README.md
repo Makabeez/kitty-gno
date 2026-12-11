@@ -8,6 +8,7 @@ Kitty is a Gno realm that holds the money. The agent can pay out of it, but only
 <p align="center">
   <a href="https://onyx.testnets.gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1"><img src="https://img.shields.io/badge/Live-Onyx%20testnet-5fd38d?style=for-the-badge" alt="Live on Onyx"></a>
   <img src="https://img.shields.io/badge/Mainnet-deploying%20Dec%2016-8f7cc8?style=for-the-badge" alt="Mainnet: deploying Dec 16">
+  <a href="https://youtu.be/C5IG2YUX2Xg"><img src="https://img.shields.io/badge/Demo-video-ff6b6b?style=for-the-badge" alt="Demo video"></a>
   <a href="SPEC.md"><img src="https://img.shields.io/badge/Spec-SPEC.md-3b2d57?style=for-the-badge" alt="Spec"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-lightgrey?style=for-the-badge" alt="MIT"></a>
 </p>
@@ -92,6 +93,8 @@ the kitty at all while a session is bound.
 
 ## Demo: an AI agent pays an inbox
 
+▶ **[Watch the 2-minute demo](https://youtu.be/C5IG2YUX2Xg)** · 📒 **[kitty #1's live ledger on Onyx](https://onyx.testnets.gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1:k/1)**
+
 [`demo/invoices.md`](demo/invoices.md) is a six-invoice inbox, and [`demo/AGENT.md`](demo/AGENT.md)
 is the prompt for Claude Code with gnomcp. The agent is told to submit every invoice and let
 Kitty decide:
@@ -104,6 +107,9 @@ Kitty decide:
 | INV-104 annual licence, 1.20 | ⛔ `over_spend_cap` → request | the owner approves it |
 | INV-105 GPU hours, 0.50 | ✅ paid | window now 1.20 of 1.50 |
 | INV-106 GPU overage, 0.50 | ⛔ `over_window_cap` | would reach 1.70 of 1.50 |
+
+On Onyx the run ended exactly like this: 2.40 GNOT paid (including the approved licence), 3 refusals,
+every agent row signed by the session key, and the realm's balance equal to what the kitty claims.
 
 ## Use it from the command line
 
