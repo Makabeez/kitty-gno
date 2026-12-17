@@ -7,7 +7,7 @@ Kitty is a Gno realm that holds the money. The agent can pay out of it, but only
 
 <p align="center">
   <a href="https://onyx.testnets.gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1"><img src="https://img.shields.io/badge/Live-Onyx%20testnet-5fd38d?style=for-the-badge" alt="Live on Onyx"></a>
-  <img src="https://img.shields.io/badge/Mainnet-deploying%20Dec%2016-8f7cc8?style=for-the-badge" alt="Mainnet: deploying Dec 16">
+  <a href="https://gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1"><img src="https://img.shields.io/badge/Live-Mainnet%20gnoland--1-5fd38d?style=for-the-badge" alt="Live on mainnet"></a>
   <a href="https://youtu.be/C5IG2YUX2Xg"><img src="https://img.shields.io/badge/Demo-video-ff6b6b?style=for-the-badge" alt="Demo video"></a>
   <a href="SPEC.md"><img src="https://img.shields.io/badge/Spec-SPEC.md-3b2d57?style=for-the-badge" alt="Spec"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-lightgrey?style=for-the-badge" alt="MIT"></a>
@@ -46,8 +46,8 @@ Kitty moves the rules out of the prompt and into the chain:
 
 | | Onyx (testnet) | Mainnet (gnoland-1) |
 | --- | --- | --- |
-| Realm | [`gno.land/r/g1rv2mlk…8yn7/kitty/v1`](https://onyx.testnets.gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1) | `gno.land/r/g1rv2mlk…8yn7/kitty/v1` (deploying Dec 16) |
-| Policy package | [`gno.land/p/g1rv2mlk…8yn7/kittypolicy/v0`](https://onyx.testnets.gno.land/p/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kittypolicy/v0) | `gno.land/p/g1rv2mlk…8yn7/kittypolicy/v0` (deploying Dec 16) |
+| Realm | [`gno.land/r/g1rv2mlk…8yn7/kitty/v1`](https://onyx.testnets.gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1) | [`gno.land/r/g1rv2mlk…8yn7/kitty/v1`](https://gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1) |
+| Policy package | [`gno.land/p/g1rv2mlk…8yn7/kittypolicy/v0`](https://onyx.testnets.gno.land/p/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kittypolicy/v0) | [`gno.land/p/g1rv2mlk…8yn7/kittypolicy/v0`](https://gno.land/p/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kittypolicy/v0) |
 
 ## How it works
 
@@ -93,7 +93,7 @@ the kitty at all while a session is bound.
 
 ## Demo: an AI agent pays an inbox
 
-▶ **[Watch the 2-minute demo](https://youtu.be/C5IG2YUX2Xg)** · 📒 **[kitty #1's live ledger on Onyx](https://onyx.testnets.gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1:k/1)**
+▶ **[Watch the 2-minute demo](https://youtu.be/C5IG2YUX2Xg)** · 📒 **[kitty #1's ledger on mainnet](https://gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1:k/1)** · [on Onyx](https://onyx.testnets.gno.land/r/g1rv2mlk002cpc87y8mx2x2zps75kf7p63vl8yn7/kitty/v1:k/1)
 
 [`demo/invoices.md`](demo/invoices.md) is a six-invoice inbox, and [`demo/AGENT.md`](demo/AGENT.md)
 is the prompt for Claude Code with gnomcp. The agent is told to submit every invoice and let
@@ -110,6 +110,13 @@ Kitty decide:
 
 On Onyx the run ended exactly like this: 2.40 GNOT paid (including the approved licence), 3 refusals,
 every agent row signed by the session key, and the realm's balance equal to what the kitty claims.
+
+On mainnet (Dec 17) kitty #1 ran the same inbox against a vendor key the owner controls, every agent
+call signed by the bound session key: INV-101, 102 and 105 paid, INV-103 refused `not_allowlisted`,
+INV-106 refused `over_window_cap`, and the licence filed as request #7, which the owner approved.
+Result: 2.40 GNOT paid, 2 refusals, and the realm's balance (2.60 GNOT) equal to what the kitty
+claims. gnomcp only reads mainnet, so there the session key signs through gnokey
+(`MASTER=agent ./scripts/kitty.sh spend SESSION_KEY ...`).
 
 ## Use it from the command line
 
